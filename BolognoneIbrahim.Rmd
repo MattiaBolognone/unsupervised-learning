@@ -1,0 +1,1679 @@
+---
+title: "Unsupervised Learning Application Project On Air Quality In Madrid"
+author: "Mattia Secondino Bolognone 100546951, Youssef Rafaat Ibrahim 100545795"
+date: "November 2024"
+output: html_document
+editor_options: 
+  markdown: 
+    wrap: sentence
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = F)
+```
+
+Variables:
+
+station: The station where the data was collected.
+
+date: The date when the observation was collected.
+
+SO_2: sulphur dioxide level measured in μg/m³.
+High levels of sulphur dioxide can produce irritation in the skin and membranes, and worsen asthma or heart diseases in sensitive groups.
+
+CO: carbon monoxide level measured in mg/m³.
+Carbon monoxide poisoning involves headaches, dizziness and confusion in short exposures and can result in loss of consciousness, arrhythmias, seizures or even death in the long term.
+
+NO: nitric oxide level measured in μg/m³.
+This is a highly corrosive gas generated among others by motor vehicles and fuel burning processes.
+
+NO_2: nitrogen dioxide level measured in μg/m³.
+Long-term exposure is a cause of chronic lung diseases, and are harmful for the vegetation.
+
+PM25: particles smaller than 2.5 μm level measured in μg/m³.
+The size of these particles allow them to penetrate into the gas exchange regions of the lungs (alveolus) and even enter the arteries.
+Long-term exposure is proven to be related to low birth weight and high blood pressure in newborn babies.
+
+PM10: particles smaller than 10 μm.
+Even though the cannot penetrate the alveolus, they can still penetrate through the lungs and affect other organs.
+Long term exposure can result in lung cancer and cardiovascular complications.
+
+NOx: nitrous oxides level measured in μg/m³.
+Affect the human respiratory system worsening asthma or other diseases, and are responsible of the yellowish-brown color of photochemical smog.
+
+O_3: ozone level measured in μg/m³.
+High levels can produce asthma, bronchytis or other chronic pulmonary diseases in sensitive groups or outdoor workers.
+
+TOL: toluene (methylbenzene) level measured in μg/m³.
+Long-term exposure to this substance (present in tobacco smkoke as well) can result in kidney complications or permanent brain damage.
+
+BEN: benzene level measured in μg/m³.
+Benzene is a eye and skin irritant, and long exposures may result in several types of cancer, leukaemia and anaemias.
+Benzene is considered a group 1 carcinogenic to humans by the IARC.
+
+EBE: ethylbenzene level measured in μg/m³.
+Long term exposure can cause hearing or kidney problems and the IARC has concluded that long-term exposure can produce cancer.
+
+MXY: m-xylene level measured in μg/m³.
+Xylenes can affect not only air but also water and soil, and a long exposure to high levels of xylenes can result in diseases affecting the liver, kidney and nervous system (especially memory and affected stimulus reaction).
+
+PXY: p-xylene level measured in μg/m³.
+See MXY for xylene exposure effects on health.
+
+OXY: o-xylene level measured in μg/m³.
+See MXY for xylene exposure effects on health.
+
+TCH: total hydrocarbons level measured in mg/m³.
+This group of substances can be responsible of different blood, immune system, liver, spleen, kidneys or lung diseases.
+
+CH4: methane level measured in mg/m³.
+This gas is an asphyxiant, which displaces the oxygen animals need to breath.
+Displaced oxygen can result in dizzinnes, weakness, nausea and loss of coordination.
+
+NMHC: non-methane hydrocarbons (volatile organic compounds) level measured in mg/m³.
+Long exposure to some of these substances can result in damage to the liver, kidney, and central nervous system.
+Some of them are suspected to cause cancer in humans.
+
+Link: <https://www.kaggle.com/datasets/decide-soluciones/air-quality-madrid/data>
+
+1.  Data Preprocessing
+
+1.1 Packages And Libraries
+
+```{r}
+install_if_missing = function(package) {
+  if (!require(package, character.only = TRUE)) {
+    install.packages(package, dependencies = TRUE)
+  }
+  library(package, character.only = TRUE)
+}
+packages = c("naniar", "mice", "ggplot2", "zoo", "ggcorrplot", 
+             "GGally", "tidyr", "lubridate", "plotly", 
+             "tidyverse", "psych", "factoextra", 
+             "cluster", "mclust", "dplyr", "readr",
+             "gridExtra","ggforce", "kernlab", "xtable")
+for (pkg in packages) {
+  install_if_missing(pkg)
+  cat("Loaded package:", pkg, "\n")
+}
+```
+
+1.2 Merging Observations By Station And Date And Removing Rows With Many Missing Values (Year By Year)
+
+```{r}
+#2001
+
+df_01 =  read_csv("madrid_2001.csv")
+df_01$date = as.POSIXct(df_01$date, format="%Y-%m-%d %H:%M:%S")
+df_01$date = as.Date(df_01$date)
+df_summarized_01 = df_01 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+selected_columns = c("BEN", "CO", "EBE", "MXY", "NMHC", "NO_2", "NOx",
+                     "OXY", "O_3", "PM10", "PXY", "SO_2", "TCH", "TOL")
+na_threshold = 8
+df_filtered_01 = df_summarized_01 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2002
+
+df_02 =  read_csv("madrid_2002.csv")
+df_02$date = as.POSIXct(df_02$date, format="%Y-%m-%d %H:%M:%S")
+df_02$date = as.Date(df_02$date)
+df_summarized_02 = df_02 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_02 = df_summarized_02 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2003
+
+df_03 =  read_csv("madrid_2003.csv")
+df_03$date = as.POSIXct(df_03$date, format="%Y-%m-%d %H:%M:%S")
+df_03$date = as.Date(df_03$date)
+df_summarized_03 = df_03 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_03 = df_summarized_03 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2004
+
+df_04 =  read_csv("madrid_2004.csv")
+selected_columns = c("BEN", "CO", "EBE", "MXY", "NMHC", "NO_2", "NOx",
+                     "OXY", "O_3", "PM10", "PXY", "PM25", "SO_2", "TCH",
+                     "TOL")
+na_threshold = 9
+df_04$date = as.POSIXct(df_04$date, format="%Y-%m-%d %H:%M:%S")
+df_04$date = as.Date(df_04$date)
+df_summarized_04 = df_04 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_04 = df_summarized_04 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2005
+
+df_05 =  read_csv("madrid_2005.csv")
+df_05$date = as.POSIXct(df_05$date, format="%Y-%m-%d %H:%M:%S")
+df_05$date = as.Date(df_05$date)
+df_summarized_05 = df_05 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_05 = df_summarized_05 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2006
+
+df_06 =  read_csv("madrid_2006.csv")
+df_06$date = as.POSIXct(df_06$date, format="%Y-%m-%d %H:%M:%S")
+df_06$date = as.Date(df_06$date)
+df_summarized_06 = df_06 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_06 = df_summarized_06 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2007
+
+df_07 =  read_csv("madrid_2007.csv")
+df_07$date = as.POSIXct(df_07$date, format="%Y-%m-%d %H:%M:%S")
+df_07$date = as.Date(df_07$date)
+df_summarized_07 = df_07 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_07 = df_summarized_07 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2008
+
+df_08 =  read_csv("madrid_2008.csv")
+df_08$date = as.POSIXct(df_08$date, format="%Y-%m-%d %H:%M:%S")
+df_08$date = as.Date(df_08$date)
+df_summarized_08 = df_08 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_08 = df_summarized_08 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2009
+
+df_09 =  read_csv("madrid_2009.csv")
+df_09$date = as.POSIXct(df_09$date, format="%Y-%m-%d %H:%M:%S")
+df_09$date = as.Date(df_09$date)
+df_summarized_09 = df_09 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_09 = df_summarized_09 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2010
+
+df_10 =  read_csv("madrid_2010.csv")
+df_10$date = as.POSIXct(df_10$date, format="%Y-%m-%d %H:%M:%S")
+df_10$date = as.Date(df_10$date)
+df_summarized_10 = df_10 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_10 = df_summarized_10 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2011
+
+df_11 =  read_csv("madrid_2011.csv")
+selected_columns = c("BEN", "CO", "EBE", "NMHC", "NO", "NO_2", "O_3",
+                     "PM10", "PM25", "SO_2", "TCH", "TOL")
+na_threshold = 6
+df_11$date = as.POSIXct(df_11$date, format="%Y-%m-%d %H:%M:%S")
+df_11$date = as.Date(df_11$date)
+df_summarized_11 = df_11 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_11 = df_summarized_11 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2012
+
+df_12 =  read_csv("madrid_2012.csv")
+df_12$date = as.POSIXct(df_12$date, format="%Y-%m-%d %H:%M:%S")
+df_12$date = as.Date(df_12$date)
+df_summarized_12 = df_12 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_12 = df_summarized_12 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2013
+
+df_13 =  read_csv("madrid_2013.csv")
+df_13$date = as.POSIXct(df_13$date, format="%Y-%m-%d %H:%M:%S")
+df_13$date = as.Date(df_13$date)
+df_summarized_13 = df_13 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_13 = df_summarized_13 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2014
+
+df_14 =  read_csv("madrid_2014.csv")
+df_14$date = as.POSIXct(df_14$date, format="%Y-%m-%d %H:%M:%S")
+df_14$date = as.Date(df_14$date)
+df_summarized_14 = df_14 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_14 = df_summarized_14 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2015
+
+df_15 =  read_csv("madrid_2015.csv")
+df_15$date = as.POSIXct(df_15$date, format="%Y-%m-%d %H:%M:%S")
+df_15$date = as.Date(df_15$date)
+df_summarized_15 = df_15 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_15 = df_summarized_15 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2016
+
+df_16 =  read_csv("madrid_2016.csv")
+df_16$date = as.POSIXct(df_16$date, format="%Y-%m-%d %H:%M:%S")
+df_16$date = as.Date(df_16$date)
+df_summarized_16 = df_16 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_16 = df_summarized_16 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2017
+
+df_17 =  read_csv("madrid_2017.csv")
+selected_columns = c("BEN", "CH4", "CO", "EBE", "NMHC", "NO", "NO_2",
+                     "NOx", "O_3", "PM10", "PM25", "SO_2", "TCH", "TOL")
+na_threshold = 8
+df_17$date = as.POSIXct(df_17$date, format="%Y-%m-%d %H:%M:%S")
+df_17$date = as.Date(df_17$date)
+df_summarized_17 = df_17 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_17 = df_summarized_17 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+
+# 2018
+
+df_18 =  read_csv("madrid_2018.csv")
+df_18$date = as.POSIXct(df_18$date, format="%Y-%m-%d %H:%M:%S")
+df_18$date = as.Date(df_18$date)
+df_summarized_18 = df_18 %>%
+  group_by(station, date) %>%
+  summarise(across(everything(), mean, na.rm = TRUE))
+df_filtered_18 = df_summarized_18 %>%
+  rowwise() %>%
+  filter(sum(is.na(across(all_of(selected_columns)))) <= na_threshold)
+```
+
+1.3 Merging Datasets
+
+```{r}
+dfs = mget(paste0("df_filtered_", sprintf("%02d", 1:18)))
+merged_df = Reduce(function(x, y) full_join(x, y, by = intersect(names(x), names(y))), dfs)
+```
+
+1.4 Checking Missing Data Pattern
+
+```{r}
+gg_miss_var(merged_df)
+gg_miss_upset(merged_df)
+pattern_matrix = md.pattern(merged_df)
+pattern_matrix = pattern_matrix[, -ncol(pattern_matrix)]
+reversed_pattern = 1 - pattern_matrix
+melted_pattern = as.data.frame(as.table(as.matrix(reversed_pattern)))
+colnames(melted_pattern) = c("Row", "Variable", "Present")
+ggplot(melted_pattern, aes(x = Variable, y = Row, fill = factor(Present))) +
+  geom_tile(color = "white") +
+  scale_fill_manual(values = c("1" = "grey", "0" = "black"), labels = c("Present", "Missing")) +
+  labs(title = "Reversed Missing Data Pattern", fill = "") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1))
+hist(rowMeans(is.na(merged_df)))
+barplot(colMeans(is.na(merged_df)), las=2)
+VIM::aggr(merged_df)
+colMeans(is.na(merged_df))
+```
+
+1.5 Removing Variables With \> 80% NAs
+
+```{r}
+summary(merged_df)
+str(merged_df)
+threshold = .80
+merged_df_true = merged_df[, colMeans(is.na(merged_df)) < threshold]
+```
+
+1.6 Replacing Outliers With NA
+
+```{r}
+df = merged_df_true
+str(df)
+summary(df)
+str(df)
+colSums(is.na(df))
+variables_to_impute = c("BEN", "CO", "EBE", "NMHC", "NO_2", "NOx", "O_3",
+                        "PM10", "SO_2", "TCH", "TOL", "PM25")
+replace_outliers_with_na = function(df, variable) {
+  Q1 = quantile(df[[variable]], 0.25, na.rm = TRUE)
+  Q3 = quantile(df[[variable]], 0.75, na.rm = TRUE)
+  IQR_value = IQR(df[[variable]], na.rm = TRUE)
+  lower_bound = Q1 - 1.5 * IQR_value
+  upper_bound = Q3 + 1.5 * IQR_value
+  df[[variable]][df[[variable]] < lower_bound | df[[variable]] > upper_bound] = NA
+  return(df)
+}
+df_with_outliers = df
+for(i in variables_to_impute){
+  df = replace_outliers_with_na(df, i)
+}
+```
+
+1.7 Analyzing Impact Of Outliers Removal On Summary Statistics
+
+```{r}
+summary(df)
+summary(merged_df_true)
+str(df)
+str(merged_df_true)
+sum(is.na(df))
+sum(is.na(merged_df_true))
+```
+
+1.8 Imputation With Polynomial/Linear Interpolation Method
+
+```{r}
+degree = 3
+df[variables_to_impute] = lapply(df[variables_to_impute], function(x) {
+  non_na_indices <- which(!is.na(x))
+  if (length(non_na_indices) <= degree) {
+    warning("Not enough non-missing values to fit polynomial; skipping polynomial interpolation.")
+    return(na.approx(x, na.rm = FALSE, rule = 2))
+  }
+  poly_model <- lm(x[non_na_indices] ~ poly(non_na_indices, degree))
+  predicted_values <- predict(poly_model, newdata = data.frame(non_na_indices = 1:length(x)))
+  x[is.na(x)] <- predicted_values[is.na(x)]
+  return(x)
+})
+df[variables_to_impute] = lapply(df[variables_to_impute], function(x) {
+  if (any(is.na(x))) {
+    x <- na.approx(x, na.rm = FALSE, rule = 2)
+  }
+  return(x)
+})
+df[variables_to_impute] = lapply(df[variables_to_impute], function(x) {
+  if (any(is.na(x))) {
+    x <- na.locf(x, na.rm = FALSE)
+    x <- na.locf(x, fromLast = TRUE)
+  }
+  return(x)
+})
+head(df)
+colSums(is.na(df[variables_to_impute]))
+colSums(is.na(merged_df_true[variables_to_impute]))
+summary(df)
+```
+
+1.9 Winsorizing Outliers Produced By Imputation
+
+```{r}
+winsorize_outliers = function(data, variable) {
+  Q1 = quantile(data[[variable]], 0.25, na.rm = TRUE)
+  Q3 = quantile(data[[variable]], 0.75, na.rm = TRUE)
+  IQR_value = Q3 - Q1
+  lower_bound = Q1 - 1.5 * IQR_value
+  upper_bound = Q3 + 1.5 * IQR_value
+  data[[variable]] = ifelse(data[[variable]] < lower_bound, lower_bound, 
+                            ifelse(data[[variable]] > upper_bound, upper_bound, data[[variable]]))
+  return(data[[variable]])
+}
+for (var in variables_to_impute) {
+  df[[var]] = winsorize_outliers(df, var)
+}
+print(df[variables_to_impute])
+summary(df)
+```
+
+1.10 Removing Duplicates
+
+```{r}
+df = df[!duplicated(df[c("station", "date")]), ]
+```
+
+1.11 Transforming Station Variable Into Factor
+
+```{r}
+df$station = as.factor(df$station)
+```
+
+1.12 Scaling Numerical Variables
+
+```{r}
+boxplot(df[, -c(1, 2)], las=2, col="darkblue")
+boxplot(scale(df[, -c(1, 2)]), las=2, col="darkblue")
+df[variables_to_impute] = lapply(df[variables_to_impute], scale)
+boxplot(df[, -c(1, 2)], las=2, col="darkblue")
+summary(df)
+str(df)
+```
+
+1.13 Feature Extraction
+
+```{r}
+df$respiratory_risk = rowSums(df[c("SO_2", "NO_2", "PM10", "PM25", "O_3")], na.rm = TRUE)
+df$cardiovascular_risk = rowSums(df[c("CO", "PM10", "PM25")], na.rm = TRUE)
+df$carcinogenic_exposure = rowSums(df[c("BEN", "EBE", "TOL", "NMHC")], na.rm = TRUE)
+df$smog_indicator = rowSums(df[c("NO_2", "NOx", "O_3")], na.rm = TRUE)
+df$pm_ratio = df$PM25 / df$PM10
+df$pollutant_ratio = df$NO_2 / df$SO_2
+```
+
+Extracted Features Description:
+
+respiratory_risk represents a cumulative index of respiratory health risks posed by the presence of pollutants.
+
+cardiovascular_risk provides a cumulative score representing the potential cardiovascular health risks associated with exposure to certain air pollutants.
+
+carcinogenic_exposure represents an aggregate measure of potential cancer-causing exposures based on specific air pollutants in the dataset.
+
+smog_indicator represents a composite measure that approximates potential smog levels based on specific air pollutants: nitrogen dioxide (NO_2), nitrogen oxides (NOx), and ozone (O_3).
+
+pm_ratio calculates the proportion of fine particulate matter (PM25) relative to coarse particulate matter (PM10) for each record.
+Note that a higher pm_ratio suggests that a larger share of the particulate matter in the air is made up of fine particles (PM2.5), which often originate from sources such as vehicle exhaust, industrial emissions, and other combustion-related activities.
+
+pollutant_ratio reflects the relative concentration of two key pollutants.
+
+1.14 Data Cleaning Of New Variables
+
+```{r}
+new_features = c("respiratory_risk", "cardiovascular_risk", "carcinogenic_exposure", 
+                 "smog_indicator", "pm_ratio", "pollutant_ratio")
+for (var in new_features) {
+  df = replace_outliers_with_na(df, var)
+}
+df[new_features] = lapply(df[new_features], function(x) na.approx(x, na.rm = FALSE, rule = 2))
+for (var in new_features) {
+  df[[var]] = winsorize_outliers(df, var)
+}
+print(df[new_features])
+df[new_features] = lapply(df[new_features], scale)
+```
+
+1.15 Final Check
+
+```{r}
+summary(df)
+head(df)
+dim(df)
+str(df)
+```
+
+2. Visualization Tools
+
+2.1 Correlation Heatmap
+
+```{r}
+df_numeric_station = df %>%
+  mutate(station = as.numeric(as.factor(station))) %>%
+  select(-date)
+correlation_matrix = cor(df_numeric_station, use = "complete.obs")
+R = cor(df_numeric_station)
+ggcorrplot(correlation_matrix, method = "circle", type = "lower")
+ggcorr(R, label = T, hjust = 1)
+df_numeric_station$Station = df_numeric_station$station
+df_numeric_station = df_numeric_station[, -1]
+correlation_matrix = cor(df_numeric_station, use = "complete.obs")
+ggcorrplot(correlation_matrix, method = "circle", type = "lower") +
+  theme(axis.text.x = element_blank())
+```
+
+2.2 Boxplots
+
+```{r}
+pollutant_vars = c("SO_2", "CO", "NO_2", "O_3", "PM10", "PM25", "NOx", "TCH", "NMHC")
+health_vars = c("respiratory_risk", "cardiovascular_risk", "carcinogenic_exposure", "pm_ratio", "smog_indicator", "pollutant_ratio")
+df_ungroup = df %>% ungroup()
+df_combined_long = df_ungroup %>%
+  select(all_of(c(pollutant_vars, health_vars))) %>%
+  pivot_longer(everything(), names_to = "variable", values_to = "value")
+ggplot(df_combined_long, aes(x = variable, y = value)) +
+  geom_boxplot() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
+  theme_minimal()
+ggplot(df_combined_long, aes(x = variable, y = value)) +
+  geom_boxplot() +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
+  scale_x_discrete(labels = c("respiratory_risk" = "RR", 
+                              "cardiovascular_risk" = "CVR",
+                              "carcinogenic_exposure" = "CGE",
+                              "smog_indicator" = "SI",
+                              "pm_ratio" = "PMR",
+                              "pollutant_ratio" = "PR")) +
+  theme_minimal()
+```
+
+2.3 Time Series Plots
+
+```{r}
+df_monthly = df %>%
+  group_by(month = floor_date(date, "month")) %>%
+  summarise(across(c("BEN", "CO", "NO_2", "PM10", "SO_2"), mean, na.rm = TRUE))
+df_long = df_monthly %>%
+  pivot_longer(cols = c("BEN", "CO", "NO_2", "PM10", "SO_2"), names_to = "variable", values_to = "value")
+ggplot(df_long, aes(x = month, y = value)) +
+  geom_line() +
+  facet_wrap(~variable, scales = "free_y") +
+  labs(x = "Month", y = "Mean Value") +
+  theme_minimal()
+```
+
+2.4 Bar Plots
+
+```{r}
+df_long = df %>%
+  select(station, BEN, CO, NO_2, PM10, SO_2) %>%
+  pivot_longer(cols = -station, names_to = "pollutant", values_to = "level")
+ggplot(df_long, aes(x = station, y = level, fill = pollutant)) +
+  stat_summary(fun = "mean", geom = "bar", position = "dodge") +
+  facet_wrap(~ pollutant, scales = "free_y") +
+  labs(title = "Average Pollutant Levels by Station", x = "Station", y = "Average Level") +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
+  scale_fill_viridis_d() +
+  theme_minimal()
+ggplot(df, aes(x = station)) +
+  geom_bar() +
+  labs(x = "Station", y = "Count") +
+  theme_minimal() +
+  theme(
+    axis.text.x = element_blank(),
+    axis.ticks.x = element_blank(),
+    axis.title.x = element_blank()
+  )
+df_long_health = df %>%
+  select(station, respiratory_risk, cardiovascular_risk, carcinogenic_exposure, smog_indicator, pm_ratio, pollutant_ratio) %>%
+  pivot_longer(cols = -station, names_to = "health_indicator", values_to = "level")
+ggplot(df_long_health, aes(x = station, y = level, fill = health_indicator)) +
+  stat_summary(fun = "mean", geom = "bar", position = "dodge") +
+  facet_wrap(~ health_indicator, scales = "free_y") +
+  labs(title = "Average Health Risk Indicators by Station", x = "Station", y = "Average Level") +
+  theme(axis.text.x = element_text(angle = 90, hjust = 1)) +
+  scale_fill_viridis_d() +
+  theme_minimal()
+```
+
+2.5 Scatterplot of PM10 and NO2
+
+```{r}
+set.seed(123)
+df_tibble = as_tibble(df)
+df_sample = df_tibble %>% sample_n(1000)
+p = df_sample %>% 
+  ggplot(aes(x = PM10, y = NO_2, label = station, size = CO, color = PM10, fill = PM10)) +
+  geom_point(alpha = 0.5) +
+  scale_x_continuous(n.breaks = 8) +
+  scale_y_continuous(n.breaks = 8) +
+  scale_size(range = c(0.5, 3)) +  # Adjusted for better readability
+  scale_colour_gradientn(colours = c("red", "lightgreen")) +
+  labs(subtitle = "Sampled Interactive Plot with Station Labels",
+       x = "PM10 Levels (μg/m³)",
+       y = "NO_2 Levels (μg/m³)",
+       caption = "Data Source: Your Data") +
+  theme_minimal() +
+  theme(panel.grid.major.y = element_line(color = '#55565B', linetype = "dotted"),
+        panel.grid.major.x = element_blank(),
+        panel.grid.minor.y = element_blank(),
+        panel.grid.minor.x = element_line(color = '#55565B', linetype = "dotted"),
+        plot.title = element_text(size = 20),
+        legend.position = "none")
+ggplotly(p)
+```
+
+2.6 Multiple Linear Regression Modeling
+
+```{r}
+multiple.lm = lm(respiratory_risk ~ PM10 + poly(NO_2, 2) + poly(SO_2, 2), data = df_sample)
+summary(multiple.lm)
+str(multiple.lm)
+pred = predict(multiple.lm)
+resid = df_sample$respiratory_risk - pred
+qplot(df_sample$PM10, pred, main="Prediction model for PM10")
+qplot(df_sample$NO_2, pred, main="Prediction model for NO_2")
+qplot(df_sample$SO_2, pred, main="Prediction model for SO_2")
+resid %>% as.data.frame() %>% ggplot(aes(x=resid)) + geom_boxplot(fill="lightblue") + theme_minimal()
+```
+
+2.7 Multiple Linear Regression Modeling With Outliers
+
+```{r}
+df_with_outliers[variables_to_impute] = lapply(df_with_outliers[variables_to_impute],
+                                               function(x) na.approx(x, na.rm = F, rule = 2))
+df_with_outliers = df_with_outliers[!duplicated(df_with_outliers[c("station", "date")]), ]
+df_with_outliers$station = as.factor(df_with_outliers$station)
+df_with_outliers[variables_to_impute] = lapply(df_with_outliers[variables_to_impute], scale)
+df_with_outliers$respiratory_risk = rowSums(df_with_outliers[c("SO_2", "NO_2", "PM10", "PM25", "O_3")], na.rm = TRUE)
+df_with_outliers$cardiovascular_risk = rowSums(df_with_outliers[c("CO", "PM10", "PM25")], na.rm = TRUE)
+df_with_outliers$carcinogenic_exposure = rowSums(df_with_outliers[c("BEN", "EBE", "TOL", "NMHC")], na.rm = TRUE)
+df_with_outliers$smog_indicator = rowSums(df_with_outliers[c("NO_2", "NOx", "O_3")], na.rm = TRUE)
+df_with_outliers$pm_ratio = df_with_outliers$PM25 / df_with_outliers$PM10
+df_with_outliers$pollutant_ratio = df_with_outliers$NO_2 / df_with_outliers$SO_2
+for (var in new_features) {
+  df_with_outliers = replace_outliers_with_na(df_with_outliers, var)
+}
+df_with_outliers[new_features] = lapply(df_with_outliers[new_features], function(x) na.approx(x, na.rm = FALSE, rule = 2))
+df_with_outliers[new_features] = lapply(df_with_outliers[new_features], scale)
+df_tibble_with_outliers = as_tibble(df_with_outliers)
+df_sample_with_outliers = df_tibble_with_outliers %>% sample_n(1000)
+multiple.lm_with_outliers = lm(respiratory_risk ~ PM10 + poly(NO_2, 2) + poly(SO_2, 2), data = df_sample_with_outliers)
+summary(multiple.lm_with_outliers)
+str(multiple.lm_with_outliers)
+pred_with_outliers = predict(multiple.lm_with_outliers)
+resid_with_outliers = df_sample_with_outliers$respiratory_risk - pred_with_outliers
+qplot(df_sample_with_outliers$PM10, pred, main="Prediction model for PM10")
+qplot(df_sample_with_outliers$NO_2, pred, main="Prediction model for NO_2")
+qplot(df_sample_with_outliers$SO_2, pred, main="Prediction model for SO_2")
+resid_with_outliers %>% as.data.frame() %>% ggplot(aes(x=resid)) + geom_boxplot(fill="lightblue") + theme_minimal()
+plot1 = qplot(df_sample$PM10, pred) + theme_minimal()
+plot2 = qplot(df_sample_with_outliers$PM10, pred) + theme_minimal()
+grid.arrange(plot1, plot2, ncol = 2)
+```
+
+3. PCA
+
+```{r}
+df_numeric = df[, -c(1, 2, 19, 20)]
+pca = prcomp(df_numeric)
+component = as.matrix(df_numeric) %*% pca$rotation[, 1:4]
+```
+
+After performing PCA with the two ratios, it was clear that they contributed very little to the first PCs, so we removed them.
+
+3.1 Contributors to the First Two PCs
+
+```{r}
+# Analysis of the contributing variables to PC1
+
+barplot(pca$rotation[,1], las=2, col="darkblue")
+sum(pca$rotation[,1]^2)
+fviz_contrib(pca, choice = "var", axes = 1)
+
+# Analysis of the contributing variables to PC2
+
+barplot(pca$rotation[,2], las=2, col="darkblue")
+fviz_contrib(pca, choice = "var", axes = 2)
+fviz_pca_var(pca, col.var = "contrib")
+
+fviz_pca_var(pca, 
+             col.var = "contrib",   
+             gradient.cols = c("lightblue", "blue", "darkblue"),  
+             repel = TRUE         
+) +
+  geom_point(shape = 21, color = "black", fill = "darkblue", size = 3) + 
+  theme_minimal() +                  # Clean theme
+  labs(title = "PCA Variable Contributions with Correlation Circle", 
+       x = "PC1", y = "PC2") +       # Labels for axes
+  scale_color_gradient(low = "lightblue", high = "darkblue") + 
+  geom_circle(aes(x0 = 0, y0 = 0, r = 1), linetype = "dashed", color = "gray") +
+  theme(legend.position = "bottom")
+```
+
+3.2 Variance Explanation by First PCs
+
+```{r}
+summary(pca)
+str(pca)
+eigen(cor(df_numeric))
+screeplot(pca, main = "Screeplot", col="blue", type="barplot", pch=19)
+fviz_screeplot(pca, addlabels = TRUE)
+plot(pca, type = "l")
+
+# Calculate the cumulative variance
+
+pca_var = pca$sdev^2 / sum(pca$sdev^2)
+cumulative_var = cumsum(pca_var) * 100
+
+# Create a data frame for cumulative variance
+
+cumulative_df = data.frame(
+  PC = 1:length(cumulative_var),
+  Cumulative_Variance = cumulative_var
+)
+
+# Create scree plot with cumulative variance overlay
+
+fviz_screeplot(pca, addlabels = TRUE, ylim = c(0, 100)) +
+  geom_line(data = cumulative_df, aes(x = PC, y = Cumulative_Variance), color = "blue", size = 1) +
+  geom_point(data = cumulative_df, aes(x = PC, y = Cumulative_Variance), color = "blue") +
+  geom_hline(yintercept = 60, linetype = "dashed", color = "red") +
+  labs(title = "Scree Plot with Cumulative 60% Variance Line",
+       subtitle = "Blue line indicates cumulative variance",
+       x = "Principal Components",
+       y = "Variance Explained (%)") +
+  annotate("text", x = length(cumulative_var) - 1, y = 60, label = "60% Threshold", color = "red", vjust = -0.5)
+```
+
+3.3 Station-Based Patterns
+
+```{r}
+print(data.frame(z1 = -pca$x[, 1], team = df$station) %>% group_by(df$station) %>% summarise(mean = mean(z1)) %>% arrange(desc(mean)), n = 31)
+```
+
+3.4 Contribution of Rows to First 2 PCs
+
+```{r}
+# This part of the code shows the most and least contributing rows for the first PCs
+
+rownames(pca$x) = rownames(df_numeric)
+ordered_names = rownames(pca$x)[order(pca$x[, 1])]
+bottom_names = ordered_names[(length(ordered_names)-4):length(ordered_names)]
+top_names = ordered_names[1:5]
+ordered_names = rownames(pca$x)[order(pca$x[, 2])]
+bottom_names = ordered_names[(length(ordered_names)-4):length(ordered_names)]
+top_names = ordered_names[1:5]
+head(get_pca_ind(pca)$contrib[,1])
+head((pca$x[, 1]^2)/(pca$sdev[1]^2))/dim(df_numeric)[1]
+fviz_contrib(pca, choice = "ind", axes = 1, top = 100)
+obs_names = rownames(pca$x)
+top_contributors = obs_names[order(get_pca_ind(pca)$contrib[, 1], decreasing = TRUE)][1:10]
+names_z1 = obs_names[order(get_pca_ind(pca)$contrib[,1], decreasing = TRUE)]
+fviz_contrib(pca, choice = "ind", axes = 1, top = 20) + scale_x_discrete(labels = names_z1)
+```
+
+3.5 Visualization of Scores
+
+```{r}
+cor(pca$x[ ,1], df_numeric$cardiovascular_risk)
+data.frame(z1 = pca$x[, 1], z2 = pca$x[, 2]) %>%
+  ggplot(aes(z1, z2, label = names_z1, color = df_numeric$cardiovascular_risk)) + 
+  geom_point(size = 0) +
+  labs(title = "PCA", x = "PC1", y = "PC2") +
+  theme_bw() + 
+  scale_color_gradient(low = "lightblue", high = "darkblue") + 
+  theme(legend.position = "bottom") + 
+  geom_text(size = 2, hjust = 0.6, vjust = 0, check_overlap = TRUE)
+```
+
+4. Factor Analysis
+
+4.1 Execution of FA and Examination of Results
+
+```{r}
+df_numeric = df[, -c(1, 2)]
+eigenvalues = eigen(cor(df_numeric))$values
+print(eigenvalues)
+plot(eigenvalues, type = "b", main = "Scree Plot", ylab = "Eigenvalues")
+x.f = factanal(df_numeric, 6, rotation = "none")
+x.f
+cbind(x.f$loadings, x.f$uniquenesses)
+x.f = factanal(df_numeric, 6, scores = "Bartlett", rotation = "varimax")
+x.f
+cbind(x.f$loadings, x.f$uniquenesses)
+fa_result = fa(df_numeric, nfactors = 6, rotate = "varimax", fm = "minres")
+fa.diagram(fa_result)
+mean(fa_result$r.scores)
+x.f = factanal(df_numeric, 6, scores = "regression", rotation = "varimax")
+x.f
+cbind(x.f$loadings, x.f$uniquenesses)
+par(mfrow = c(3, 1))
+barplot(x.f$loadings[, 1], names = F, las = 2, col = "darkblue", ylim = c(-1, 1))
+barplot(x.f$loadings[, 2], names = F, las = 2, col = "darkblue", ylim = c(-1, 1))
+barplot(x.f$loadings[, 3], names = F, las = 2, col = "darkblue", ylim = c(-1, 1))
+par(mfrow = c(1, 1))
+barplot(x.f$loadings[, 1], las = 2, col = "darkblue", ylim = c(-1, 1))
+varnames = c("BEN", "CO", "EBE", "NMHC", "NO_2",
+             "NOx", "O_3", "PM10", "SO_2", "TCH", "TOL",
+             "PM25", "RR", "CVR", "CGE", "SI", "PMR", "PR")
+barplot(x.f$loadings[, 1], las = 2, col = "darkblue", ylim = c(-1, 1), names.arg = varnames)
+```
+
+4.2 Time Series of Scores
+
+```{r}
+df_grouped = df %>%
+  group_by(date) %>%
+  summarize(across(everything(), mean, na.rm = TRUE))
+df_grouped_num = df_grouped[, -c(1, 2)]
+x.f = fa(df_grouped_num, nfactors = 6, rotate = "varimax", scores = "Bartlett")
+x.f
+cbind(x.f$loadings, x.f$uniquenesses)
+mean(x.f$r.scores)
+factor.df = data.frame(date = df_grouped$date, x.f$scores) %>% gather("factor", "score", -date)
+factor.df %>%
+  ggplot(aes(x = date,y = score)) + geom_line(size = 0.1) + 
+  scale_x_date(breaks = scales::date_breaks("1 year")) +
+  theme_bw() + theme(legend.position = "bottom") + scale_color_brewer(palette = "Dark2") +
+  facet_wrap(~factor, ncol = 1) +
+  labs(title = "6-factor model", x = "", y = "scores", col = "") 
+x.f = fa(df_grouped_num, nfactors = 6, rotate = "varimax", scores = "regression")
+x.f
+cbind(x.f$loadings, x.f$uniquenesses)
+mean(x.f$r.scores)
+factor.df = data.frame(date = df_grouped$date, x.f$scores) %>% gather("factor", "score", -date)
+factor.df %>%
+  ggplot(aes(x = date,y = score)) + geom_line(size = 0.1) + 
+  scale_x_date(breaks = scales::date_breaks("1 year")) +
+  theme_bw() + theme(legend.position = "bottom") + scale_color_brewer(palette = "Dark2") +
+  facet_wrap(~factor, ncol = 1) +
+  labs(title = "6-factor model", x = "", y = "scores", col = "") 
+```
+
+5. Clustering
+
+5.1 Kmeans
+
+Use PCs to cluster data to reduce dimensionality and retain variability
+
+```{r}
+summary(pca)
+```
+
+Use first 3 PCs as they explain 70% of total variance
+
+```{r}
+df_pca = as.data.frame(pca$x[, 1:3])
+```
+
+If PCA yields poorly interpretable clusters switch to FA to cluster
+
+SDs of PCs: 2.77; 1.43; 1.21 -> SD of first PC noticeably higher than the others -> Scale PCs
+
+Choose k
+
+```{r}
+df_pca_scaled = scale(df_pca)
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fviz_nbclust(df_pca_sample, FUNcluster = kmeans, method = "wss", k.max = 10, nstart = 50)
+fviz_nbclust(df_pca_sample, kmeans, method = 'gap_stat', k.max = 8, nstart = 20, nboot = 50)
+```
+
+Choose k = 3
+
+```{r}
+k = 3
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+d = dist(df_pca_sample, method = "euclidean")
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+groups_sample = fit_sample$cluster
+sil = silhouette(groups_sample, d)
+plot(sil, col = 1:k, main = "", border = NA)
+summary(sil)
+fit.kmeans = eclust(df_pca_sample, "kmeans", k = 3, stand = F, nstart = 100)
+fviz_silhouette(fit.kmeans)
+```
+
+However, there are silhouette values < 0 with average silhouette width = 0.28
+Better consider a different clustering method
+
+```{r}
+fit = kmeans(scale(df_pca), k, nstart = 500)
+groups = fit$cluster
+barplot(table(groups), col = "darkblue")
+barplot(fit$centers[1, ])
+```
+
+Interpretation of Centers
+
+```{r}
+centers = fit$centers
+tidy = cbind(
+  gather(as.data.frame(t(centers)), "cluster", "coor"),
+  var = rep(colnames(centers, k)),
+  size= rep(table(fit$cluster), each = ncol(centers))
+)
+tidy %>%
+  ggplot(aes(x = cluster, y = coor, fill = cluster)) +
+  geom_col() +
+  facet_wrap(~var) +
+  geom_text(aes(label = size),
+            position=position_stack(1.2))+
+  theme_minimal()
+```
+
+Clusplot
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+var_explained = summary(pca)$importance[2, 1:2] * 100 
+fviz_cluster(fit_sample, data = df_pca_sample) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+```
+
+5.2 PAM
+
+Choose k
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", k.max = 6)
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6)
+```
+
+Choose k = 3
+
+Visualization
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fit.pam = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 3,
+                 graph = F, nstart = 125, hc_metric = "euclidean")
+fviz_cluster(fit.pam, geom = "point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+fit.pam_2 = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 3,
+                   graph = F, nstart = 125, hc_metric = "manhattan")
+fviz_cluster(fit.pam_2, geom="point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+```
+
+Similarity between Clustering Methods
+
+```{r}
+adjustedRandIndex(fit.kmeans$cluster, fit.pam$clustering)
+adjustedRandIndex(fit.kmeans$cluster, fit.pam_2$clustering)
+```
+
+Distribution of Clusters by PC1
+
+```{r}
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam_2$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+```
+
+5.3 Kernel Clustering (Using Kernel k-means)
+
+Kernel k-means Clustering with Kernel PCA
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+```
+
+Apply Kernel k-means
+
+```{r}
+fit.ker = kkmeans(as.matrix(df_pca_sample), centers = k, kernel = "polydot")
+centers(fit.ker)
+withinss(fit.ker)
+size(fit.ker)
+object.ker = list(data = df_pca_sample, cluster=fit.ker@.Data)
+```
+
+Visualize Kernel Clustering
+
+```{r}
+fviz_cluster(list(data = df_pca_sample, cluster = fit.ker@.Data), geom = "point") +
+  labs(title = "Kernel k-means Clustering") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  ) + 
+  theme_minimal()
+```
+
+5.4 Hierarchical Clustering
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+```
+
+Calculate Distance Matrix
+
+```{r}
+distances = dist(df_pca_sample, method = "euclidean")
+```
+
+Perform Hierarchical Clustering
+
+```{r}
+hc = hclust(distances, method = "ward.D2")
+```
+
+Plot Dendrogram
+
+```{r}
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 3, border = 2:4)
+```
+
+Different Approach
+
+```{r}
+distances = dist(df_pca_sample, method = "manhattan")
+hc = hclust(distances, method = "complete")
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 3, border = 2:4)
+```
+
+
+5.5 EM Clustering
+
+```{r}
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+res.Mclust = Mclust(df_pca_sample)
+summary(res.Mclust)
+head(res.Mclust$z)
+head(res.Mclust$classification)
+fviz_mclust(res.Mclust, what = "BIC")
+fviz_mclust(res.Mclust, what="classification") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  ) +
+  theme_minimal()
+adjustedRandIndex(res.Mclust$classification, fit.pam$clustering)
+adjustedRandIndex(res.Mclust$classification, fit.kmeans$cluster)
+```
+
+5.6 Redo Everything with Different Subsets
+
+```{r}
+# 5.6.1 Kmeans
+
+# Choose k
+
+set.seed(1234)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fviz_nbclust(df_pca_sample, FUNcluster = kmeans, method = "wss", k.max = 10, nstart = 50)
+fviz_nbclust(df_pca_sample, kmeans, method = 'gap_stat', k.max = 8, nstart = 20, nboot = 50)
+
+# Choose k = 3
+
+k = 3
+set.seed(1234)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+d = dist(df_pca_sample, method = "euclidean")
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+groups_sample = fit_sample$cluster
+sil = silhouette(groups_sample, d)
+plot(sil, col = 1:k, main = "", border = NA)
+summary(sil)
+fit.kmeans = eclust(df_pca_sample, "kmeans", k = 3, stand = F, nstart = 100)
+fviz_silhouette(fit.kmeans)
+fit = kmeans(scale(df_pca), k, nstart = 500)
+groups = fit$cluster
+barplot(table(groups), col = "darkblue")
+barplot(fit$centers[1, ])
+
+# Interpretation of Centers
+
+centers = fit$centers
+tidy = cbind(
+  gather(as.data.frame(t(centers)), "cluster", "coor"),
+  var = rep(colnames(centers, k)),
+  size= rep(table(fit$cluster), each = ncol(centers))
+)
+tidy %>%
+  ggplot(aes(x = cluster, y = coor, fill = cluster)) +
+  geom_col() +
+  facet_wrap(~var) +
+  geom_text(aes(label = size),
+            position=position_stack(1.2))
+
+# Clusplot
+
+set.seed(1234)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+var_explained = summary(pca)$importance[2, 1:2] * 100 
+fviz_cluster(fit_sample, data = df_pca_sample) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5.6.2 PAM
+
+# Choose k
+
+set.seed(1234)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", k.max = 6)
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6)
+
+# Choose k = 4
+
+# Visualization
+
+set.seed(1234)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+fit.pam = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 4,
+                 graph = F, nstart = 125, hc_metric = "euclidean")
+fviz_cluster(fit.pam, geom = "point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+fit.pam_2 = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 4,
+                   graph = F, nstart = 125, hc_metric = "manhattan")
+fviz_cluster(fit.pam_2, geom="point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# Similarity between Clustering Methods
+
+adjustedRandIndex(fit.kmeans$cluster, fit.pam$clustering)
+adjustedRandIndex(fit.kmeans$cluster, fit.pam_2$clustering)
+
+# Distribution of Clusters by PC1
+
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam_2$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+
+# 5.6.3 Kernel CLustering (Using Kernel k-means)
+
+# Kernel k-means Clustering with Kernel PCA
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Apply Kernel k-means
+
+fit.ker = kkmeans(as.matrix(df_pca_sample), centers = k, kernel = "polydot")
+centers(fit.ker)
+withinss(fit.ker)
+size(fit.ker)
+object.ker = list(data = df_pca_sample, cluster=fit.ker@.Data)
+
+# Visualize Kernel Clustering
+
+fviz_cluster(list(data = df_pca_sample, cluster = fit.ker@.Data), geom = "point") +
+  labs(title = "Kernel k-means Clustering") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5.6.4 Hierarchical Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Calculate Distance Matrix
+
+distances = dist(df_pca_sample, method = "euclidean")
+
+# Perform Hierarchical Clustering
+
+hc = hclust(distances, method = "ward.D2")
+
+# Plot Dendrogram
+
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 3, border = 2:4)
+
+# Different Approach
+
+distances = dist(df_pca_sample, method = "manhattan")
+hc = hclust(distances, method = "complete")
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 3, border = 2:4)
+
+# 5.6.5 EM Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+res.Mclust = Mclust(df_pca_sample)
+summary(res.Mclust)
+head(res.Mclust$z)
+head(res.Mclust$classification)
+fviz_mclust(res.Mclust, what = "BIC")
+fviz_mclust(res.Mclust, what="classification") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  ) +
+  theme_minimal()
+adjustedRandIndex(res.Mclust$classification, fit.pam$clustering)
+adjustedRandIndex(res.Mclust$classification, fit.kmeans$cluster)
+
+```
+
+5.7 Redo with Different Variables (Factor Analysis Factors)
+
+```{r}
+# 5.7.1 Kmeans
+
+# Choose k
+
+fa_result = factanal(df_numeric, 6, scores = "regression", rotation = "varimax")
+# regression!
+factor_scores = fa_result$scores
+factor_scores_df = as.data.frame(factor_scores)
+set.seed(123)
+sample_indices = sample(nrow(factor_scores_df), size = 1000)
+factor_scores_df_sample = factor_scores_df[sample_indices, ]
+fviz_nbclust(factor_scores_df_sample, FUNcluster = kmeans, method = "wss", k.max = 10, nstart = 50)
+fviz_nbclust(factor_scores_df_sample, kmeans, method = 'gap_stat', k.max = 8, nstart = 20, nboot = 50)
+
+# Choose k = 6
+
+k = 6
+set.seed(123)
+sample_indices = sample(nrow(factor_scores_df), size = 1000)
+factor_scores_df_sample = factor_scores_df[sample_indices, ]
+d = dist(factor_scores_df_sample, method = "euclidean")
+fit_sample = kmeans(factor_scores_df_sample, centers = k, nstart = 1000)
+groups_sample = fit_sample$cluster
+sil = silhouette(groups_sample, d)
+plot(sil, col = 1:k, main = "", border = NA)
+summary(sil)
+fit.kmeans = eclust(factor_scores_df_sample, "kmeans", k = 6, stand = F, nstart = 100)
+fviz_silhouette(fit.kmeans)
+fit = kmeans(factor_scores_df, k, nstart = 500)
+groups = fit$cluster
+barplot(table(groups), col = "darkblue")
+barplot(fit$centers[1, ])
+
+# Interpretation of Centers
+
+centers = fit$centers
+tidy = cbind(
+  gather(as.data.frame(t(centers)), "cluster", "coor"),
+  var = rep(colnames(centers, k)),
+  size= rep(table(fit$cluster), each = ncol(centers))
+)
+tidy %>%
+  ggplot(aes(x = cluster, y = coor, fill = cluster)) +
+  geom_col() +
+  facet_wrap(~var) +
+  geom_text(aes(label = size),
+            position=position_stack(1.2))
+
+# Clusplot
+
+set.seed(123)
+sample_indices = sample(nrow(factor_scores_df), size = 1000)
+factor_scores_df_sample = factor_scores_df[sample_indices, ]
+fit_sample = kmeans(factor_scores_df_sample, centers = k, nstart = 1000)
+var_explained = summary(pca)$importance[2, 1:2] * 100 
+fviz_cluster(fit_sample, data = factor_scores_df_sample) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5.4.2 PAM
+
+# Choose k
+
+set.seed(123)
+sample_indices = sample(nrow(factor_scores_df), size = 1000)
+factor_scores_df_sample = factor_scores_df[sample_indices, ]
+fviz_nbclust(factor_scores_df_sample, pam, method = "silhouette", k.max = 5)
+fviz_nbclust(factor_scores_df_sample, pam, method = "gap_stat", k.max = 6, nboot = 50)
+fviz_nbclust(factor_scores_df_sample, pam, method = "wss", k.max = 6)
+fviz_nbclust(factor_scores_df_sample, pam, method = "silhouette", diss =  dist(factor_scores_df_sample, method = "manhattan"), k.max = 5)
+fviz_nbclust(factor_scores_df_sample, pam, method = "gap_stat", diss =  dist(factor_scores_df_sample, method = "manhattan"), k.max = 6, nboot = 50)
+fviz_nbclust(factor_scores_df_sample, pam, method = "wss", diss =  dist(factor_scores_df_sample, method = "manhattan"), k.max = 6)
+
+# Choose k = 4
+
+# Visualization
+
+set.seed(123)
+sample_indices = sample(nrow(factor_scores_df), size = 1000)
+factor_scores_df_sample = factor_scores_df[sample_indices, ]
+fit.pam = eclust(factor_scores_df_sample, FUNcluster = "pam", stand = F, k = 4,
+                 graph = F, nstart = 125, hc_metric = "euclidean")
+fviz_cluster(fit.pam, geom = "point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+fit.pam_2 = eclust(factor_scores_df_sample, FUNcluster = "pam", stand = F, k = 4,
+                   graph = F, nstart = 125, hc_metric = "manhattan")
+fviz_cluster(fit.pam_2, geom="point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# Similarity between Clustering Methods
+
+adjustedRandIndex(fit.kmeans$cluster, fit.pam$clustering)
+adjustedRandIndex(fit.kmeans$cluster, fit.pam_2$clustering)
+
+# Distribution of Clusters by Factor 1
+
+as.data.frame(factor_scores_df_sample) %>% mutate(cluster = factor(fit.pam$clustering)) %>%
+  ggplot(aes(x = cluster, y = Factor1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "Factor 1 by cluster", x = "", y = "", col = "")
+as.data.frame(factor_scores_df_sample) %>% mutate(cluster = factor(fit.pam_2$clustering)) %>%
+  ggplot(aes(x = cluster, y = Factor1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "Factor 1 by cluster", x = "", y = "", col = "")
+
+# 5. Kernel CLustering (Using Kernel k-means)
+
+# Kernel k-means Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Apply Kernel k-means
+
+fit.ker = kkmeans(as.matrix(df_pca_sample), centers = k, kernel = "polydot")
+centers(fit.ker)
+withinss(fit.ker)
+size(fit.ker)
+object.ker = list(data = df_pca_sample, cluster=fit.ker@.Data)
+
+# Visualize Kernel Clustering
+
+fviz_cluster(list(data = df_pca_sample, cluster = fit.ker@.Data), geom = "point") +
+  labs(title = "Kernel k-means Clustering") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5. Hierarchical Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Calculate Distance Matrix
+
+distances = dist(df_pca_sample, method = "euclidean")
+
+# Perform Hierarchical Clustering
+
+hc = hclust(distances, method = "ward.D2")
+
+# Plot Dendrogram
+
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 4, border = 2:4)
+
+# Different Approach
+
+distances = dist(df_pca_sample, method = "manhattan")
+hc = hclust(distances, method = "complete")
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 4, border = 2:4)
+
+# 5. EM Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+res.Mclust = Mclust(df_pca_sample)
+summary(res.Mclust)
+head(res.Mclust$z)
+head(res.Mclust$classification)
+fviz_mclust(res.Mclust, what = "BIC")
+fviz_mclust(res.Mclust, what="classification") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  ) +
+  theme_minimal()
+adjustedRandIndex(res.Mclust$classification, fit.pam$clustering)
+adjustedRandIndex(res.Mclust$classification, fit.kmeans$cluster)
+
+```
+
+5.8 Redo with Unscaled Data
+
+```{r}
+# 5.5.1
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca), size = 1000)
+df_pca_sample = df_pca[sample_indices, ]
+fviz_nbclust(df_pca_sample, FUNcluster = kmeans, method = "wss", k.max = 10, nstart = 50)
+fviz_nbclust(df_pca_sample, kmeans, method = 'gap_stat', k.max = 8, nstart = 20, nboot = 50)
+
+# Choose k = 2
+
+k = 2
+set.seed(123)
+sample_indices = sample(nrow(df_pca), size = 1000)
+df_pca_sample = df_pca[sample_indices, ]
+d = dist(df_pca_sample, method = "euclidean")
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+groups_sample = fit_sample$cluster
+sil = silhouette(groups_sample, d)
+plot(sil, col = 1:k, main = "", border = NA)
+summary(sil)
+fit.kmeans = eclust(df_pca_sample, "kmeans", k = 2, stand = F, nstart = 100)
+fviz_silhouette(fit.kmeans)
+fit = kmeans(df_pca, k, nstart = 500)
+table = fit$centers
+print(xtable(table), include.rownames = T)
+groups = fit$cluster
+barplot(table(groups), col = "darkblue")
+barplot(fit$centers[1, ])
+
+# Interpretation of Centers
+
+centers = fit$centers
+tidy = cbind(
+  gather(as.data.frame(t(centers)), "cluster", "coor"),
+  var = rep(colnames(centers, k)),
+  size= rep(table(fit$cluster), each = ncol(centers))
+)
+tidy %>%
+  ggplot(aes(x = cluster, y = coor, fill = cluster)) +
+  geom_col() +
+  facet_wrap(~var) +
+  geom_text(aes(label = size),
+            position=position_stack(1.2))
+
+# Clusplot
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca), size = 1000)
+df_pca_sample = df_pca[sample_indices, ]
+fit_sample = kmeans(df_pca_sample, centers = k, nstart = 1000)
+var_explained = summary(pca)$importance[2, 1:2] * 100 
+fviz_cluster(fit_sample, data = df_pca_sample) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5.5.2 PAM
+
+# Choose k
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca), size = 1000)
+df_pca_sample = df_pca[sample_indices, ]
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", k.max = 6)
+fviz_nbclust(df_pca_sample, pam, method = "silhouette", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 5)
+fviz_nbclust(df_pca_sample, pam, method = "gap_stat", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6, nboot = 50)
+fviz_nbclust(df_pca_sample, pam, method = "wss", diss =  dist(df_pca_sample, method = "manhattan"), k.max = 6)
+
+# Choose k = 2
+
+# Visualization
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca), size = 1000)
+df_pca_sample = df_pca[sample_indices, ]
+fit.pam = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 2,
+                 graph = F, nstart = 125, hc_metric = "euclidean")
+fviz_cluster(fit.pam, geom = "point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+fit.pam_2 = eclust(df_pca_sample, FUNcluster = "pam", stand = F, k = 2,
+                   graph = F, nstart = 125, hc_metric = "manhattan")
+fviz_cluster(fit.pam_2, geom="point", main = "Clusters with PAM", ellipse.type = "norm", star.plot = T) +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# Similarity between Clustering Methods
+
+adjustedRandIndex(fit.kmeans$cluster, fit.pam$clustering)
+adjustedRandIndex(fit.kmeans$cluster, fit.pam_2$clustering)
+
+# Distribution of clusters by PC1
+
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+as.data.frame(df_pca_sample) %>% mutate(cluster = factor(fit.pam_2$clustering)) %>%
+  ggplot(aes(x = cluster, y = PC1)) +
+  geom_boxplot(fill="lightblue") +
+  labs(title = "PC1 by cluster", x = "", y = "", col = "")
+
+# 5. Kernel CLustering (Using Kernel k-means)
+
+# Kernel k-means Clustering with Kernel PCA
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Apply Kernel k-means
+
+fit.ker = kkmeans(as.matrix(df_pca_sample), centers = k, kernel = "polydot")
+centers(fit.ker)
+withinss(fit.ker)
+size(fit.ker)
+object.ker = list(data = df_pca_sample, cluster=fit.ker@.Data)
+
+# Visualize Kernel Clustering
+
+fviz_cluster(list(data = df_pca_sample, cluster = fit.ker@.Data), geom = "point") +
+  labs(title = "Kernel k-means Clustering") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  )
+
+# 5. Hierarchical Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+
+# Calculate Distance Matrix
+
+distances = dist(df_pca_sample, method = "euclidean")
+
+# Perform Hierarchical Clustering
+
+hc = hclust(distances, method = "ward.D2")
+
+# Plot Dendrogram
+
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 2, border = 2:4)
+distances = dist(df_pca_sample, method = "manhattan")
+
+# Different Approach
+
+hc = hclust(distances, method = "complete")
+plot(hc, main = "Hierarchical Clustering Dendrogram", xlab = "", ylab = "", sub = "")
+rect.hclust(hc, k = 2, border = 2:4)
+
+# 5. EM Clustering
+
+set.seed(123)
+sample_indices = sample(nrow(df_pca_scaled), size = 1000)
+df_pca_sample = df_pca_scaled[sample_indices, ]
+res.Mclust = Mclust(df_pca_sample)
+summary(res.Mclust)
+head(res.Mclust$z)
+head(res.Mclust$classification)
+fviz_mclust(res.Mclust, what = "BIC")
+fviz_mclust(res.Mclust, what="classification") +
+  labs(
+    x = paste0("PC1 (", round(var_explained[1], 1), "%)"),
+    y = paste0("PC2 (", round(var_explained[2], 1), "%)")
+  ) +
+  theme_minimal()
+adjustedRandIndex(res.Mclust$classification, fit.pam$clustering)
+adjustedRandIndex(res.Mclust$classification, fit.kmeans$cluster)
+```
+
